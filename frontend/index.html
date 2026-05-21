@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Mansion Bot Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1a1d2e;
+      border-bottom: 1px solid #2d3748;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header h1 {
+      font-size: 20px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    header h1 span { color: #6366f1; }
+
+    #status-badge {
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #2d3748;
+      color: #a0aec0;
+    }
+
+    #status-badge.running {
+      background: #1a2e1a;
+      color: #48bb78;
+      border: 1px solid #2f855a;
+    }
+
+    #status-badge.stopped {
+      background: #2d1a1a;
+      color: #fc8181;
+      border: 1px solid #9b2c2c;
+    }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+
+    /* Cards row */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background: #1a1d2e;
+      border: 1px solid #2d3748;
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .card .label {
+      font-size: 12px;
+      color: #718096;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 8px;
+    }
+
+    .card .value {
+      font-size: 28px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .card .value.green { color: #48bb78; }
+    .card .value.blue { color: #63b3ed; }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      padding: 12px 28px;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    button:hover { opacity: 0.85; }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    #btn-start { background: #48bb78; color: #fff; }
+    #btn-stop  { background: #fc8181; color: #fff; }
+    #btn-clear { background: #4a5568; color: #fff; padding: 12px 20px; }
+    #btn-refresh { background: #4299e1; color: #fff; padding: 12px 20px; }
+
+    /* Two column layout */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 768px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: #1a1d2e;
+      border: 1px solid #2d3748;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid #2d3748;
+      font-size: 14px;
+      font-weight: 600;
+      color: #a0aec0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .panel-body {
+      padding: 0;
+      height: 380px;
+      overflow-y: auto;
+    }
+
+    /* Log lines */
+    .log-line {
+      padding: 6px 18px;
+      font-size: 12px;
+      font-family: 'Courier New', monospace;
+      border-bottom: 1px solid #1e2235;
+      line-height: 1.5;
+      word-break: break-all;
+    }
+
+    .log-line.accept { color: #48bb78; background: #0d1f10; }
+    .log-line.error  { color: #fc8181; background: #1f0d0d; }
+    .log-line.warn   { color: #f6ad55; }
+    .log-line.info   { color: #63b3ed; }
+    .log-line.normal { color: #a0aec0; }
+
+    /* Orders table */
+    .order-item {
+      padding: 12px 18px;
+      border-bottom: 1px solid #1e2235;
+      font-size: 12px;
+      color: #a0aec0;
+    }
+
+    .order-item .order-id {
+      font-weight: 700;
+      color: #48bb78;
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+
+    .order-item .order-detail {
+      font-family: 'Courier New', monospace;
+      white-space: pre-wrap;
+      color: #718096;
+    }
+
+    .empty-msg {
+      padding: 40px;
+      text-align: center;
+      color: #4a5568;
+      font-size: 14px;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+      background: #fc8181;
+    }
+
+    .dot.active {
+      background: #48bb78;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #2d3748;
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      z-index: 999;
+      display: none;
+      border-left: 4px solid #6366f1;
+    }
+
+    .toast.show { display: block; }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: #1a1d2e; }
+    ::-webkit-scrollbar-thumb { background: #4a5568; border-radius: 4px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🤖 Mansion <span>Bot</span> Dashboard</h1>
+  <div id="status-badge" class="stopped">● STOPPED</div>
+</header>
+
+<div class="container">
+
+  <!-- Stat Cards -->
+  <div class="cards">
+    <div class="card">
+      <div class="label">Bot Status</div>
+      <div class="value" id="card-status" style="font-size:18px;color:#fc8181;">Stopped</div>
+    </div>
+    <div class="card">
+      <div class="label">Orders Accepted</div>
+      <div class="value green" id="card-accept">0</div>
+    </div>
+    <div class="card">
+      <div class="label">Uptime</div>
+      <div class="value blue" id="card-uptime">--</div>
+    </div>
+    <div class="card">
+      <div class="label">Started At</div>
+      <div class="value" id="card-start" style="font-size:14px;margin-top:4px;">--</div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button id="btn-start" onclick="startBot()">▶ Start Bot</button>
+    <button id="btn-stop"  onclick="stopBot()" disabled>■ Stop Bot</button>
+    <button id="btn-refresh" onclick="fetchAll()">⟳ Refresh</button>
+    <button id="btn-clear" onclick="clearLogs()">🗑 Clear Logs</button>
+  </div>
+
+  <!-- Logs + Orders -->
+  <div class="grid-2">
+    <!-- Live Logs -->
+    <div class="panel">
+      <div class="panel-header">
+        <span><span class="dot" id="log-dot"></span>Live Logs</span>
+        <span id="log-count" style="font-size:11px;color:#4a5568;">0 lines</span>
+      </div>
+      <div class="panel-body" id="log-container">
+        <div class="empty-msg">Start the bot to see logs...</div>
+      </div>
+    </div>
+
+    <!-- Accepted Orders -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>✅ Accepted Orders</span>
+        <span id="order-count" style="font-size:11px;color:#4a5568;">0 orders</span>
+      </div>
+      <div class="panel-body" id="order-container">
+        <div class="empty-msg">No accepted orders yet...</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ⚠️ CHANGE THIS to your AWS EC2 Public IP
+const API = "http://52.6.15.190:3000";
+  let pollInterval = null;
+  let uptimeInterval = null;
+  let startTime = null;
+
+  function showToast(msg, color = "#6366f1") {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.style.borderLeftColor = color;
+    t.classList.add("show");
+    setTimeout(() => t.classList.remove("show"), 3000);
+  }
+
+  function formatUptime(seconds) {
+    if (!seconds || seconds < 0) return "--";
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = seconds % 60;
+    return `${h}h ${m}m ${s}s`;
+  }
+
+  function classifyLog(line) {
+    const l = line.toLowerCase();
+    if (l.includes("clicked accept") || l.includes("accepted")) return "accept";
+    if (l.includes("❌") || l.includes("error") || l.includes("fatal")) return "error";
+    if (l.includes("⚠️") || l.includes("warn") || l.includes("failed")) return "warn";
+    if (l.includes("✅") || l.includes("🔐") || l.includes("🚀") || l.includes("📄")) return "info";
+    return "normal";
+  }
+
+  async function fetchStatus() {
+    try {
+      const res = await fetch(`${API}/status`);
+      const data = await res.json();
+
+      const running = data.running;
+      const badge = document.getElementById("status-badge");
+      const cardStatus = document.getElementById("card-status");
+      const dot = document.getElementById("log-dot");
+
+      badge.textContent = running ? "● RUNNING" : "● STOPPED";
+      badge.className = running ? "running" : "stopped";
+      cardStatus.textContent = running ? "Running" : "Stopped";
+      cardStatus.style.color = running ? "#48bb78" : "#fc8181";
+      dot.className = running ? "dot active" : "dot";
+
+      document.getElementById("btn-start").disabled = running;
+      document.getElementById("btn-stop").disabled = !running;
+
+      document.getElementById("card-accept").textContent = data.acceptCount || 0;
+      document.getElementById("card-uptime").textContent = formatUptime(data.uptime);
+      document.getElementById("card-start").textContent = data.startTime || "--";
+    } catch (e) {
+      document.getElementById("status-badge").textContent = "● OFFLINE";
+      document.getElementById("status-badge").className = "stopped";
+    }
+  }
+
+  async function fetchLogs() {
+    try {
+      const res = await fetch(`${API}/logs`);
+      const data = await res.json();
+      const container = document.getElementById("log-container");
+      const logs = data.logs || [];
+
+      if (logs.length === 0) {
+        container.innerHTML = '<div class="empty-msg">No logs yet...</div>';
+        document.getElementById("log-count").textContent = "0 lines";
+        return;
+      }
+
+      document.getElementById("log-count").textContent = `${logs.length} lines`;
+
+      container.innerHTML = logs.map(l => {
+        const cls = classifyLog(l.message);
+        return `<div class="log-line ${cls}">[${l.time}] ${escapeHtml(l.message)}</div>`;
+      }).join("");
+
+      // auto scroll to bottom
+      container.scrollTop = container.scrollHeight;
+    } catch (e) {}
+  }
+
+  async function fetchOrders() {
+    try {
+      const res = await fetch(`${API}/orders`);
+      const data = await res.json();
+      const container = document.getElementById("order-container");
+      const orders = data.orders || [];
+
+      document.getElementById("order-count").textContent = `${orders.length} orders`;
+
+      if (orders.length === 0) {
+        container.innerHTML = '<div class="empty-msg">No accepted orders yet...</div>';
+        return;
+      }
+
+      container.innerHTML = orders.map(o => `
+        <div class="order-item">
+          <div class="order-id"># Order ${o.id}</div>
+          <div class="order-detail">${escapeHtml(o.details)}</div>
+        </div>
+      `).join("");
+    } catch (e) {}
+  }
+
+  function escapeHtml(text) {
+    return text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+
+  async function fetchAll() {
+    await fetchStatus();
+    await fetchLogs();
+    await fetchOrders();
+  }
+
+  async function startBot() {
+    try {
+      document.getElementById("btn-start").disabled = true;
+      const res = await fetch(`${API}/start`, { method: "POST" });
+      const data = await res.json();
+      showToast(data.message, data.success ? "#48bb78" : "#fc8181");
+      await fetchAll();
+      if (data.success) startPolling();
+    } catch (e) {
+      showToast("❌ Cannot connect to server! Check EC2 IP.", "#fc8181");
+      document.getElementById("btn-start").disabled = false;
+    }
+  }
+
+  async function stopBot() {
+    try {
+      document.getElementById("btn-stop").disabled = true;
+      const res = await fetch(`${API}/stop`, { method: "POST" });
+      const data = await res.json();
+      showToast(data.message, data.success ? "#f6ad55" : "#fc8181");
+      await fetchAll();
+      stopPolling();
+    } catch (e) {
+      showToast("❌ Cannot connect to server!", "#fc8181");
+    }
+  }
+
+  async function clearLogs() {
+    try {
+      await fetch(`${API}/clear-logs`, { method: "POST" });
+      showToast("Logs cleared!", "#4a5568");
+      await fetchLogs();
+    } catch (e) {}
+  }
+
+  function startPolling() {
+    if (pollInterval) clearInterval(pollInterval);
+    pollInterval = setInterval(fetchAll, 3000); // refresh every 3 seconds
+  }
+
+  function stopPolling() {
+    if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+  }
+
+  // Init
+  fetchAll();
+  startPolling();
+</script>
+</body>
+</html>
